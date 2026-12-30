@@ -2,23 +2,23 @@
 <launch4jConfig>
   <dontWrapJar>false</dontWrapJar>
   <headerType>gui</headerType>
-  <jar>C:\Users\Admin\Desktop\DONE PROJECTS\BlackJack\out\artifacts\BlackJack_jar\BlackJack.jar</jar>
-  <outfile>C:\Users\Admin\Desktop\BlackJack.exe</outfile>
+  <jar>BlackJack.jar</jar>
+  <outfile>BlackJack.exe</outfile>
   <errTitle></errTitle>
   <cmdLine></cmdLine>
   <chdir>.</chdir>
   <priority>normal</priority>
-  <downloadUrl></downloadUrl>
+  <downloadUrl>https://www.oracle.com/java/technologies/downloads/</downloadUrl>
   <supportUrl></supportUrl>
   <stayAlive>false</stayAlive>
   <restartOnCrash>false</restartOnCrash>
   <manifest></manifest>
-  <icon>C:\Users\Admin\Downloads\stackofcards_X53_icon.ico</icon>
+  <icon>BlackJack.ico</icon>
   <jre>
     <path>%JAVA_HOME%;%PATH%</path>
     <requiresJdk>false</requiresJdk>
     <requires64Bit>false</requires64Bit>
-    <minVersion></minVersion>
+    <minVersion>22</minVersion>
     <maxVersion></maxVersion>
   </jre>
 </launch4jConfig>
