@@ -1,34 +1,30 @@
 package Players;
 
-import SwingComponents.MyButton;
+import SwingComponents.ScoreLabel;
 import net.miginfocom.swing.MigLayout;
 import org.example.Cards;
-import org.example.Game;
 
 import javax.swing.*;
-import java.awt.*;
 import java.util.ArrayList;
 import java.util.Random;
 import java.util.Stack;
 
 public class Dealer extends Player {
-    private int CARD_POSITION_X = 500;
-    private int CARD_POSITION_Y = 50;
+    private int CARD_POSITION_X;
+    private int CARD_POSITION_Y;
 
     private final JPanel mainPanel;
     private final MigLayout migLayout;
-    private Game game;
 
-    private static ArrayList<Integer> totalNumber1 = new ArrayList<>();
+    private ArrayList<Integer> totalNumber1 = new ArrayList<>();
 
     private Timer timer;
-    private static JTextField field;
-    private static MyButton hit, stand;
+    private ScoreLabel field;
     private JLabel label;
-    private static Stack<JLabel> stack = new Stack<>();
+    private Stack<JLabel> stack = new Stack<>();
 
-    private int CARD_ONE = 0;
-    private int CARD_SECOND = 0;
+    private int CARD_ONE;
+    private int CARD_SECOND;
 
     public Dealer(JPanel mainPanel, MigLayout migLayout) {
         this.mainPanel = mainPanel;
@@ -39,94 +35,66 @@ public class Dealer extends Player {
 
     public void cardDistribute() {
 
-        if (getScore() > 17) {
+        if (getScore() >= 17) {
             revealSecondCard();
             displayScore();
+            setStand(true);
             return;
         }
+        CARD_POSITION_X = 500;
+        CARD_POSITION_Y = 50;
         this.setCardCount(1);
         label = numberGenerator();
         stack.push(label);
         getTotalScore();
 
+        int targetX = 582 + getCardCount() * 20;
+        int targetY = 140;
 
-        timer = new Timer(1, evt -> {
-            CARD_POSITION_X += 12;
-            if (label.getParent() != null) migLayout.setComponentConstraints(label, "pos " + CARD_POSITION_X + " " + CARD_POSITION_Y);
-            else timer.stop();
+        timer = new Timer(CARD_DELAY, evt -> {
+            CARD_POSITION_Y += 5;
+            CARD_POSITION_X = 500 + (targetX - 500) * (CARD_POSITION_Y - 50) / (targetY - 50);
+            migLayout.setComponentConstraints(label, "pos " + CARD_POSITION_X + " " + CARD_POSITION_Y);
+            label.setLocation(CARD_POSITION_X, CARD_POSITION_Y);
 
-
-            if (CARD_POSITION_X == 680 && getCardCount() == 1) {
+            if (CARD_POSITION_Y == targetY) {
                 timer.stop();
-                CARD_POSITION_Y = 50;
-                CARD_POSITION_X = 500;
-                cardDistribute();
-            }
-
-            if (CARD_POSITION_X == 692 && getCardCount() == 2) {
-                timer.stop();
-                getTotalScore();
-            }
-            if ((CARD_POSITION_X == 704 && getCardCount() == 3) ||
-                    (CARD_POSITION_X == 716 && getCardCount() == 4) ||
-                    (CARD_POSITION_X == 728 && getCardCount() == 5) ||
-                    (CARD_POSITION_X == 740 && getCardCount() == 6) ||
-                    (CARD_POSITION_X == 752 && getCardCount() == 7) ||
-                    (CARD_POSITION_X == 764 && getCardCount() == 8)) {
-
-                if (getScore() < 17) {
-                    Timer delayTimer = new Timer(300, e -> cardDistribute());
-                    delayTimer.setRepeats(false);
-                    delayTimer.start();
+                if (getCardCount() == 1) {
+                    cardDistribute();
+                } else if (getCardCount() == 2) {
+                    displayScore();
+                } else {
+                    if (getCardCount() == 3) {
+                        revealSecondCard();
+                    }
+                    displayScore();
+                    if (getScore() < 17) {
+                        timer = new Timer(300, e -> cardDistribute());
+                        timer.setRepeats(false);
+                        timer.start();
+                    } else {
+                        setStand(true);
+                    }
                 }
-
-                revealSecondCard();
-                timer.stop();
             }
-
-            if (getCardCount() == 3){
-                revealSecondCard();
-            }
-
-
-            if (!timer.isRunning()) {
-                CARD_POSITION_Y = 50;
-                CARD_POSITION_X = 500;
-                displayScore();
-            }
-
-            mainPanel.revalidate();
-            mainPanel.repaint();
         });
         timer.start();
     }
 
     private void displayScore() {
         if (field == null) {
-            field = new JTextField(String.valueOf(CARD_ONE));
-            field.setFocusable(false);
-            field.setPreferredSize(new Dimension(40, 40));
-            field.setHorizontalAlignment(SwingConstants.CENTER);
-            field.setFont(new Font("Arial", Font.BOLD, 17));
-            mainPanel.add(field, "pos 680 150");
+            field = new ScoreLabel();
+            field.setText(String.valueOf(CARD_ONE));
+            mainPanel.add(field, "pos 495 165");
         } else {
-            if (getScore() > 21) {
-                field.setText("BUST");
-            } else if (getScore() == 21 && getCardCount() == 2) {
-                field.setText("BJ");
-            } else {
-                field.setText(String.valueOf(getScore()));
-            }
+            field.setText(getScore() > 21 ? "BUST" : String.valueOf(getScore()));
         }
+        mainPanel.revalidate();
+        mainPanel.repaint();
     }
 
     private void revealSecondCard() {
-        JLabel revealSecondCard = stack.get(1);
-        Image image = new Cards().getCard(CARD_SECOND).getScaledInstance(50, 50, Image.SCALE_SMOOTH);
-        revealSecondCard.setIcon(new ImageIcon(image));
-        revealSecondCard.revalidate();
-        mainPanel.repaint();
-        mainPanel.revalidate();
+        stack.get(1).setIcon(new Cards().getCard(CARD_SECOND));
     }
 
 
@@ -138,15 +106,9 @@ public class Dealer extends Player {
         } else if (getCardCount() == 2) {
             CARD_SECOND = randomNumber;
         }
-        JLabel label = new JLabel();
-        Image image;
-        if (getCardCount() == 2) {
-            image = new ImageIcon(getClass().getResource("/Image/back.jpg")).getImage().getScaledInstance(50, 50, Image.SCALE_SMOOTH);
-        } else {
-            image = new Cards().getCard(randomNumber).getScaledInstance(50, 50, Image.SCALE_SMOOTH);
-        }
-        label.setIcon(new ImageIcon(image));
-        mainPanel.add(label);
+        JLabel label = new JLabel(getCardCount() == 2 ? new Cards().getBack() : new Cards().getCard(randomNumber));
+        mainPanel.add(label, "pos " + CARD_POSITION_X + " " + CARD_POSITION_Y, 0);
+        label.setBounds(CARD_POSITION_X, CARD_POSITION_Y, 60, 87);
         return label;
     }
 
@@ -158,15 +120,8 @@ public class Dealer extends Player {
         this.setScore(total);
     }
 
-    public void setGame(Game game) {
-        this.game = game;
-    }
-
     public void restart() {
-        if (hit != null && stand != null) {
-            mainPanel.remove(hit);
-            mainPanel.remove(stand);
-        }
+        timer.stop();
         if (field != null) {
             mainPanel.remove(field);
             field = null;
@@ -175,11 +130,6 @@ public class Dealer extends Player {
             mainPanel.remove(i);
         }
         stack.clear();
-        label = null;
-        CARD_ONE = 0;
-        CARD_SECOND = 0;
-        setCardCount(0);
-        totalNumber1.clear();
         mainPanel.revalidate();
         mainPanel.repaint();
     }

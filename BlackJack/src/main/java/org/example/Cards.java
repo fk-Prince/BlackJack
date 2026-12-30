@@ -2,44 +2,43 @@ package org.example;
 
 import java.awt.*;
 import java.util.Random;
+import java.util.concurrent.locks.ReentrantLock;
 import javax.swing.*;
 
 public class Cards {
-    public Image getCard(int number) {
-        switch (number) {
-            case 1:
-                return new ImageIcon(getClass().getResource("/Image/1.png")).getImage();
-            case 2:
-                return new ImageIcon(getClass().getResource("/Image/2.png")).getImage();
-            case 3:
-                return new ImageIcon(getClass().getResource("/Image/3.png")).getImage();
-            case 4:
-                return new ImageIcon(getClass().getResource("/Image/4.png")).getImage();
-            case 5:
-                return new ImageIcon(getClass().getResource("/Image/5.png")).getImage();
-            case 6:
-                return new ImageIcon(getClass().getResource("/Image/6.png")).getImage();
-            case 7:
-                return new ImageIcon(getClass().getResource("/Image/7.png")).getImage();
-            case 8:
-                return new ImageIcon(getClass().getResource("/Image/8.png")).getImage();
-            case 9:
-                return new ImageIcon(getClass().getResource("/Image/9.png")).getImage();
-            case 10:
-                Random random = new Random();
-                int num = random.nextInt(4) + 1;
-                switch (num) {
-                    case 1:
-                        return new ImageIcon(getClass().getResource("/Image/10.png")).getImage();
-                    case 2:
-                        return new ImageIcon(getClass().getResource("/Image/11.png")).getImage();
-                    case 3:
-                        return new ImageIcon(getClass().getResource("/Image/12.png")).getImage();
-                    case 4:
-                        return new ImageIcon(getClass().getResource("/Image/13.png")).getImage();
+    private static final ImageIcon[] cards = new ImageIcon[14];
+    private static final ReentrantLock lock = new ReentrantLock(true);
 
-                }
+    public static void loadCards() {
+        new Thread(() -> {
+            for (int i = 0; i < cards.length; i++) {
+                loadCard(i);
+            }
+        }).start();
+    }
+
+    private static ImageIcon loadCard(int number) {
+        lock.lock();
+        try {
+            if (cards[number] == null) {
+                String path = number == 0 ? "/Image/back.jpg" : "/Image/" + number + ".png";
+                Image image = new ImageIcon(Cards.class.getResource(path)).getImage();
+                cards[number] = new ImageIcon(image.getScaledInstance(60, 87, Image.SCALE_SMOOTH));
+            }
+            return cards[number];
+        } finally {
+            lock.unlock();
         }
-        return null;
+    }
+
+    public ImageIcon getCard(int number) {
+        if (number == 10) {
+            return loadCard(new Random().nextInt(4) + 10);
+        }
+        return loadCard(number);
+    }
+
+    public ImageIcon getBack() {
+        return loadCard(0);
     }
 }

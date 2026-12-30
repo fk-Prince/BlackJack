@@ -1,151 +1,180 @@
 package org.example;
 
-import SwingComponents.Message;
 import SwingComponents.MyButton;
 import SwingComponents.MyButton2;
+import SwingComponents.TablePanel;
+import SwingComponents.Theme;
 import com.formdev.flatlaf.FlatDarkLaf;
 import net.miginfocom.swing.MigLayout;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 
 public class BlackJack extends JFrame {
 
     private Game game;
     private JPanel mainPanel;
+    private JPanel seatPanel;
     private MigLayout migLayout;
+    private CardLayout cardLayout;
 
-    private final int MAX_PLAYERS = 4;
-    private int CURRENT_PLAYERS = 0;
+    public static final int MAX_PLAYERS = 6;
 
     public static boolean gameIsStarted = false;
-    private static HashMap<Integer, Boolean> list;
-    private boolean isPlayerOne, isPlayerTwo, isPlayerThree, isPlayerFour = false;
+    private final HashMap<Integer, Boolean> list = new HashMap<>();
+    private final ArrayList<MyButton> seats = new ArrayList<>();
+    private boolean isDragged = false;
 
 
     public BlackJack() {
         init();
         initComponents();
-        list = new HashMap<>();
-        revalidate();
+        setVisible(true);
+        Cards.loadCards();
     }
 
     private void initComponents() {
         migLayout = new MigLayout("insets 0 0 0 0,fill");
-        mainPanel = new JPanel(migLayout) {
-            private final Image tableImage = new ImageIcon(getClass().getResource("/Image/table.jpg")).getImage();
-            private final Image dealerImage = new ImageIcon(getClass().getResource("/Image/dealer.png")).getImage();
-            private final Image cardBack = new ImageIcon(getClass().getResource("/Image/back.jpg")).getImage();
-
-            public void paintComponent(Graphics g) {
-                super.paintComponent(g);
-                Graphics2D g2d = (Graphics2D) g.create();
-                g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-
-                g2d.drawImage(tableImage, 0, 0, getWidth(), getHeight(), this);
-                g2d.drawImage(dealerImage, 570, 50, 100, 100, this);
-                g2d.drawImage(cardBack, 500, 50, 70, 70, this);
-
-                g2d.dispose();
-            }
-        };
+        mainPanel = new TablePanel(migLayout, MAX_PLAYERS);
 
         initPlayersTable();
         optionButton();
 
-
-        add(mainPanel);
+        cardLayout = new CardLayout();
+        setLayout(cardLayout);
+        add(new MainMenu(e -> cardLayout.show(getContentPane(), "TABLE")), "MENU");
+        add(mainPanel, "TABLE");
     }
 
     public void optionButton() {
-        MyButton2 start = new MyButton2("START") {
-            public void paintComponent(Graphics g) {
-                super.paintComponent(g);
-                setEnabled(!gameIsStarted);
-            }
-        };
+        MyButton2 start = getOption("START");
         start.addActionListener(e -> {
-            if (CURRENT_PLAYERS < 1) {
+            if (gameIsStarted) return;
+            if (list.isEmpty()) {
                 JOptionPane.showMessageDialog(this, "NO PLAYERS TO START");
             } else {
                 gameIsStarted = true;
                 game = new Game(mainPanel, migLayout, list, gameIsStarted);
+                mainPanel.repaint();
             }
         });
-        mainPanel.add(start, "pos 100 100");
+        mainPanel.add(start, "pos 30 30");
 
-        MyButton2 restart = new MyButton2("RESTART") {
+        MyButton2 menu = getOption("MENU");
+        menu.addActionListener(e -> cardLayout.show(getContentPane(), "MENU"));
+        mainPanel.add(menu, "pos 140 30");
+    }
+
+    private MyButton2 getOption(String text) {
+        return new MyButton2(text) {
             public void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 setEnabled(!gameIsStarted);
             }
         };
-        restart.addActionListener(e -> {
-            gameIsStarted = false;
-            if (game != null) {
-                game.resetGame();
-            }
-        });
-        mainPanel.add(restart, "pos 200 100");
     }
 
     private void initPlayersTable() {
-        JPanel panel = new JPanel(new MigLayout("fill", "[]20[]20[]20[]"));
+        seatPanel = new JPanel(new MigLayout("insets 0 0 0 0,gap 0,fill"));
+        seatPanel.setBackground(Theme.DARK);
+        seatPanel.setBorder(BorderFactory.createMatteBorder(2, 0, 0, 0, Theme.GOLD));
         for (int i = 0; i < MAX_PLAYERS; i++) {
-            MyButton playerButton = getButton(i + 1);
-            panel.add(playerButton, "al center");
+            seats.add(getButton(i % 4 + 1));
         }
-        mainPanel.add(panel, "south, h 10%");
+        displaySeats();
+        mainPanel.add(seatPanel, "south, h 10%");
     }
 
-    private MyButton getButton(int playerNumber) {
+    private void displaySeats() {
+        seatPanel.removeAll();
+        for (int i = 0; i < seats.size(); i++) {
+            seatPanel.add(seats.get(i), "cell " + i + " 0, al center");
+        }
+        seatPanel.revalidate();
+        seatPanel.repaint();
+    }
+
+    private MyButton getButton(int imageNumber) {
         MyButton player = new MyButton("SIT");
-        player.setPreferredSize(new Dimension(250, 50));
+        player.setPreferredSize(new Dimension(190, 50));
+        player.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         player.addActionListener(e -> {
-            activePlayer(playerNumber, player);
+            if (!isDragged) {
+                activePlayer(player, imageNumber);
+            }
         });
+        dragSeat(player);
         return player;
     }
 
-    private void activePlayer(int playerNumber, MyButton myButton) {
-        boolean activePlayer = false;
-        switch (playerNumber) {
-            case 1 -> activePlayer = isPlayerOne;
-            case 2 -> activePlayer = isPlayerTwo;
-            case 3 -> activePlayer = isPlayerThree;
-            case 4 -> activePlayer = isPlayerFour;
-        }
+    private void dragSeat(MyButton player) {
+        MouseAdapter drag = new MouseAdapter() {
+            private int startX;
 
-        if (activePlayer) {
+            public void mousePressed(MouseEvent e) {
+                if (e.getButton() != MouseEvent.BUTTON1) return;
+                startX = e.getX();
+                isDragged = false;
+            }
+
+            public void mouseDragged(MouseEvent e) {
+                if (!SwingUtilities.isLeftMouseButton(e)) return;
+                int move = e.getX() - startX;
+                if (!isDragged && Math.abs(move) < 5) return;
+                if (!isDragged && !gameIsStarted) {
+                    seatPanel.setComponentZOrder(player, 0);
+                }
+                isDragged = true;
+                if (gameIsStarted) return;
+                int maxX = seatPanel.getWidth() - player.getWidth();
+                player.setLocation(Math.max(0, Math.min(maxX, player.getX() + move)), player.getY());
+            }
+
+            public void mouseReleased(MouseEvent e) {
+                if (isDragged && e.getButton() == MouseEvent.BUTTON1) {
+                    int center = player.getX() + player.getWidth() / 2;
+                    if (gameIsStarted) displaySeats();
+                    else moveSeat(seats.indexOf(player), center * MAX_PLAYERS / seatPanel.getWidth());
+                    isDragged = false;
+                }
+            }
+        };
+        player.addMouseListener(drag);
+        player.addMouseMotionListener(drag);
+    }
+
+    private void moveSeat(int from, int to) {
+        Boolean fromPlayer = list.remove(from + 1);
+        Boolean toPlayer = list.remove(to + 1);
+        if (fromPlayer != null) list.put(to + 1, true);
+        if (toPlayer != null) list.put(from + 1, true);
+        Collections.swap(seats, from, to);
+        displaySeats();
+    }
+
+    private void activePlayer(MyButton myButton, int imageNumber) {
+        int playerNumber = seats.indexOf(myButton) + 1;
+        if (list.containsKey(playerNumber)) {
             int choice = JOptionPane.showConfirmDialog(this, "DO YOU WANT TO EXIT", "CONFIRMATION", JOptionPane.YES_NO_OPTION);
             if (choice == 0) {
-                sitPlayer(playerNumber, myButton, false);
-                switch (playerNumber) {
-                    case 1 -> game.quitPlayerOne();
-                    case 2 -> game.quitPlayerTwo();
-                    case 3 -> game.quitPlayerThree();
-                    case 4 -> game.quitPlayerFour();
+                sitPlayer(playerNumber, myButton, imageNumber, false);
+                if (game != null) {
+                    game.quitPlayer(playerNumber);
                 }
-                game.allPlayerQuit();
-                game.allPlayersStand();
             }
         } else {
-            sitPlayer(playerNumber, myButton, true);
+            sitPlayer(playerNumber, myButton, imageNumber, true);
         }
     }
 
-    private void sitPlayer(int playerNumber, MyButton myButton, boolean sit) {
-        switch (playerNumber) {
-            case 1 -> isPlayerOne = sit;
-            case 2 -> isPlayerTwo = sit;
-            case 3 -> isPlayerThree = sit;
-            case 4 -> isPlayerFour = sit;
-        }
+    private void sitPlayer(int playerNumber, MyButton myButton, int imageNumber, boolean sit) {
         myButton.setText(sit ? "EXIT" : "SIT");
-        myButton.setImage("/Image/player" + playerNumber + ".png");
-        CURRENT_PLAYERS += sit ? 1 : -1;
+        myButton.setImage("/Image/player" + imageNumber + ".png");
         if (!sit) list.remove(playerNumber);
         else list.put(playerNumber, true);
     }
@@ -158,7 +187,6 @@ public class BlackJack extends JFrame {
         setLocationRelativeTo(null);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setResizable(false);
-        setVisible(true);
     }
 
     public static void main(String[] args) {

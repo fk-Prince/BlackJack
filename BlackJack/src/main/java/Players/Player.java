@@ -1,11 +1,9 @@
 package Players;
 
-
-import org.example.Game;
-
 public class Player {
+    protected static final int CARD_DELAY = 10;
+
     private boolean stand;
-    private Game game;
     private int score;
     private int cardCount = 0;
 
@@ -33,15 +31,6 @@ public class Player {
         this.stand = stand;
     }
 
-    public void setGame(Game game){
-        this.game = game;
-    }
-
-    public void reset(){
-        cardCount = 0;
-        stand = false;
-        score = 0;
-    }
 
 
 
